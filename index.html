@@ -110,7 +110,7 @@ details[open] summary::before{transform:rotate(45deg)}
         <label>Region<select id="region"><option value="">Semua</option><option value="ID">Indonesia</option><option value="US">Amerika</option><option value="MY">Malaysia</option><option value="SG">Singapura</option><option value="JP">Jepang</option><option value="KR">Korea</option></select></label>
         <label>Kualitas<select id="def"><option value="any">Semua</option><option value="high">HD saja</option></select></label>
         <label>Minimal views<input type="number" id="minv" min="0" placeholder="0"></label>
-        <label>Safe search<select id="safe"><option value="moderate">Sedang</option><option value="none">Mati</option><option value="strict">Ketat</option></select></label>
+        <label>Safe search<select id="safe"><option value="none">Mati</option><option value="moderate">Sedang</option><option value="strict">Ketat</option></select></label>
         <label>API key sendiri (opsional)<input id="key" type="password" placeholder="Pakai bawaan" style="font:inherit;font-size:15px;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:40px"></label>
       </div>
     </details>
@@ -118,7 +118,7 @@ details[open] summary::before{transform:rotate(45deg)}
   <input type="hidden" id="order" value="date"><input type="hidden" id="dur" value="any"><input type="hidden" id="type" value=""><input type="hidden" id="shorts" value="all">
 </form>
 
-<div class="bar"><div id="msg">Ketik kata kunci, pilih filter, lalu tekan <b>Cari</b>.</div></div>
+<div class="bar"><div id="msg">Ketik kata kunci, pilih filter, lalu tekan <b>Cari</b>.</div><button type="button" class="chip" id="reset">↺ Reset filter</button></div>
 <div id="list"></div>
 <button id="more" class="more" hidden>Tampilkan 25 lagi</button>
 </div>
@@ -129,7 +129,7 @@ const $=id=>document.getElementById(id);
 const API='https://www.googleapis.com/youtube/v3/';
 const DEFAULT_KEY='AIzaSyB8JlyOIB8xT241_F8UrDcAuGkBtL0ntKA';
 const PER=25;
-let next=null,lastParams=null,hours=0,buffer=[],busy=false;
+let next=null,lastParams=null,hours=0,buffer=[],busy=false,seen=new Set();const MAXPAGES=15;
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 const OPTS={
   order:[['date','Terbaru'],['viewCount','Views terbanyak'],['rating','Rating'],['relevance','Relevan'],['title','Judul A–Z']],
@@ -141,7 +141,7 @@ const PRESETS=[[0,'Kapan saja'],[1,'1 jam'],[6,'6 jam'],[24,'24 jam'],[168,'Ming
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const unent=s=>String(s??'').replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/&amp;/g,'&');
 
-const saved=JSON.parse(store.get('ytfilters')||'{}');
+const saved=JSON.parse(store.get('ytf2')||'{}');
 for(const k of ['order','dur','type','shorts','lang','region','def','minv','safe'])if(saved[k]!=null&&$(k))$(k).value=saved[k];
 $('key').value=store.get('ytkey')||'';
 
@@ -178,33 +178,39 @@ async function run(more){
   store.set('ytkey',$('key').value.trim());
   if(!more){
     const q=$('q').value.trim();if(!q){msg('Ketik kata kunci dulu.',1);$('q').focus();return;}
-    const f={};for(const k of ['order','dur','type','shorts','lang','region','def','minv','safe'])f[k]=$(k).value;store.set('ytfilters',JSON.stringify(f));
+    const f={};for(const k of ['order','dur','type','shorts','lang','region','def','minv','safe'])f[k]=$(k).value;store.set('ytf2',JSON.stringify(f));
     const p={part:'snippet',type:'video',maxResults:'50',q,order:f.order,videoDuration:f.dur[0]==='h'?'long':f.dur[0]==='m'?'any':f.dur,videoDefinition:f.def,safeSearch:f.safe,key};
     if(f.type)p.eventType=f.type;if(f.lang)p.relevanceLanguage=f.lang;if(f.region)p.regionCode=f.region;
     if(hours)p.publishedAfter=new Date(Date.now()-hours*36e5).toISOString();
     if($('after').value)p.publishedAfter=iso($('after').value);if($('before').value)p.publishedBefore=iso($('before').value);
-    lastParams=p;next=null;buffer=[];$('list').innerHTML='';
+    lastParams=p;next=null;buffer=[];seen=new Set();$('list').innerHTML='';
   }
   busy=true;$('more').hidden=true;
   const dv=$('dur').value,minLen=dv[0]==='h'?+dv.slice(1)*3600:0,maxLen=dv[0]==='m'?+dv.slice(1)*60:0;
   const minv=+$('minv').value||0,sh=$('shorts').value;
-  let shown=0,pages=0,started=!!(more||lastParams.__started);
+  let shown=0,pages=0;
+  const sliceOk=()=>lastParams.order==='date'&&lastParams.__oldest&&lastParams.__gotLast&&(!lastParams.publishedAfter||lastParams.__oldest>lastParams.publishedAfter);
   try{
     while(true){
       while(buffer.length&&shown<PER){$('list').insertAdjacentHTML('beforeend',buffer.shift());shown++;}
-      if(shown>=PER||(started&&!next)||pages>=10)break;
-      msg(`<span class="spin"></span>Mencari… <b>${$('list').children.length}</b> video ditemukan`);
-      const p={...lastParams};delete p.__started;if(next)p.pageToken=next;
-      const s=await api('search',p);next=s.nextPageToken||null;pages++;started=true;lastParams.__started=1;
-      const ids=s.items.map(i=>i.id.videoId).filter(Boolean);
+      if(shown>=PER||pages>=MAXPAGES)break;
+      if(lastParams.__started&&!next){
+        if(!sliceOk())break;
+        lastParams.publishedBefore=lastParams.__oldest;lastParams.__started=0;lastParams.__gotLast=0;
+      }
+      msg(`<span class="spin"></span>Mencari… <b>${$('list').children.length+buffer.length}</b> video ditemukan`);
+      const p={};for(const k in lastParams)if(k[0]!=='_')p[k]=lastParams[k];if(next)p.pageToken=next;
+      const s=await api('search',p);next=s.nextPageToken||null;pages++;lastParams.__started=1;lastParams.__gotLast=s.items.length>0;
+      for(const i of s.items){const t=i.snippet?.publishedAt;if(t&&(!lastParams.__oldest||t<lastParams.__oldest))lastParams.__oldest=t;}
+      const ids=s.items.map(i=>i.id.videoId).filter(id=>id&&!seen.has(id));ids.forEach(id=>seen.add(id));
       const d=ids.length?await api('videos',{part:'contentDetails,statistics',id:ids.join(','),key}):{items:[]};
       const info=Object.fromEntries(d.items.map(v=>[v.id,v]));
-      for(const i of s.items){const v=info[i.id.videoId];if(!v)continue;const len=secs(v.contentDetails.duration),live=i.snippet.liveBroadcastContent!=='none';
+      for(const i of s.items){const v=info[i.id.videoId];if(!v)continue;delete info[i.id.videoId];const len=secs(v.contentDetails.duration),live=i.snippet.liveBroadcastContent!=='none';
         if(sh==='hide'&&len&&len<=61)continue;if(sh==='only'&&(!len||len>61||live))continue;
         if(minv&&(+v.statistics.viewCount||0)<minv)continue;if(minLen&&len<=minLen)continue;if(maxLen&&(!len||len>=maxLen))continue;
         buffer.push(card(i,v));}
     }
-    const n=$('list').children.length,left=buffer.length||next;
+    const n=$('list').children.length,left=buffer.length||next||sliceOk();
     if(!n)$('list').innerHTML=`<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8 11h6"/></svg><div>Tidak ada video yang cocok.<br>Coba longgarkan filter durasi atau waktu.</div></div>`;
     msg(n?`<b>${n}</b> video ditampilkan${left?'':' · semua hasil sudah tampil'}`:'');
     $('more').hidden=!(n&&left);
@@ -213,6 +219,7 @@ async function run(more){
 }
 $('f').onsubmit=e=>{e.preventDefault();$('q').blur();run(false);};
 $('more').onclick=()=>run(true);
+$('reset').onclick=()=>{store.set('ytf2','{}');location.reload();};
 }
 </script>
 </body>
