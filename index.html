@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cari YouTube</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f6f4,#111214);--card:light-dark(#fff,#1b1c20);--ink:light-dark(#141414,#ececec);--mute:light-dark(#666,#9a9a9a);--line:light-dark(#e3e3e0,#2c2d33);--acc:#e62117}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{padding:20px max(4vw,16px) 8px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:24px;margin:0;letter-spacing:-.01em}h1 b{color:var(--acc)}
+.wrap{padding:0 max(4vw,16px) 40px;max-width:1240px;margin:auto}
+form{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:12px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.row>label{display:grid;gap:4px;font-size:13px;color:var(--mute);flex:1 1 150px}
+input,select,button{font:inherit;font-size:16px;padding:9px 11px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:42px}
+#q{flex:1 1 320px;font-size:17px}
+button{cursor:pointer;background:var(--acc);color:#fff;border:0;font-weight:600;padding:9px 18px}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:500}
+.chips{display:flex;gap:6px;flex-wrap:wrap}.chips button{min-height:34px;padding:5px 12px;font-size:14px}
+.chips button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+details summary{cursor:pointer;color:var(--mute);font-size:14px}
+#msg{margin:14px 0;color:var(--mute)}#msg.err{color:var(--acc)}
+#list{display:grid;gap:12px}
+.v{display:grid;grid-template-columns:240px 1fr;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;text-decoration:none;color:inherit}
+.v:hover{border-color:var(--mute)}
+.th{position:relative;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:var(--line)}
+.th img{width:100%;height:100%;object-fit:cover;display:block}
+.th span{position:absolute;right:6px;bottom:6px;background:#000c;color:#fff;font-size:12px;padding:1px 5px;border-radius:4px}
+.v h3{margin:0 0 4px;font-size:16px;line-height:1.3}
+.meta{font-size:13px;color:var(--mute)}.desc{font-size:13px;color:var(--mute);margin-top:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.live{color:var(--acc);font-weight:600}
+#more{margin:16px auto;display:block}
+@media(max-width:600px){.v{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><h1>Cari <b>YouTube</b> sesuai filter</h1><span class="meta">Pakai YouTube Data API resmi — urut terbaru beneran.</span></header>
+<div class="wrap">
+<form id="f">
+  <div class="row">
+    <input id="q" placeholder="Kata kunci… (contoh: tutorial blender)" autofocus>
+    <button type="submit">Cari</button>
+  </div>
+  <div class="row">
+    <label>Urutkan
+      <select id="order">
+        <option value="date">Terbaru dulu</option>
+        <option value="viewCount">Views terbanyak</option>
+        <option value="rating">Rating tertinggi</option>
+        <option value="relevance">Paling relevan</option>
+        <option value="title">Judul (A–Z)</option>
+      </select></label>
+    <label>Durasi
+      <select id="dur">
+        <option value="any">Semua</option>
+        <option value="short">&lt; 4 menit</option>
+        <option value="medium">4–20 menit</option>
+        <option value="long">&gt; 20 menit</option>
+      </select></label>
+    <label>Jenis
+      <select id="type">
+        <option value="">Semua video</option>
+        <option value="live">Sedang live</option>
+        <option value="upcoming">Live akan datang</option>
+        <option value="completed">Bekas live</option>
+      </select></label>
+    <label>Shorts
+      <select id="shorts">
+        <option value="all">Tampilkan</option>
+        <option value="hide">Sembunyikan (&lt; 61 dtk)</option>
+        <option value="only">Hanya Shorts</option>
+      </select></label>
+  </div>
+  <div class="row">
+    <div style="flex:1 1 100%"><div class="meta" style="margin-bottom:4px">Waktu upload</div>
+      <div class="chips" id="presets">
+        <button type="button" class="ghost on" data-h="0">Kapan saja</button>
+        <button type="button" class="ghost" data-h="1">1 jam</button>
+        <button type="button" class="ghost" data-h="6">6 jam</button>
+        <button type="button" class="ghost" data-h="24">24 jam</button>
+        <button type="button" class="ghost" data-h="168">Minggu ini</button>
+        <button type="button" class="ghost" data-h="720">Bulan ini</button>
+        <button type="button" class="ghost" data-h="8760">Tahun ini</button>
+      </div></div>
+    <label>Dari tanggal<input type="datetime-local" id="after"></label>
+    <label>Sampai tanggal<input type="datetime-local" id="before"></label>
+  </div>
+  <details>
+    <summary>Filter lanjutan</summary>
+    <div class="row" style="margin-top:10px">
+      <label>Bahasa
+        <select id="lang"><option value="">Semua</option><option value="id">Indonesia</option><option value="en">Inggris</option><option value="ja">Jepang</option><option value="ko">Korea</option><option value="ar">Arab</option></select></label>
+      <label>Region
+        <select id="region"><option value="">Semua</option><option value="ID">Indonesia</option><option value="US">Amerika</option><option value="MY">Malaysia</option><option value="SG">Singapura</option><option value="JP">Jepang</option><option value="KR">Korea</option></select></label>
+      <label>Kualitas
+        <select id="def"><option value="any">Semua</option><option value="high">HD saja</option></select></label>
+      <label>Min. views<input type="number" id="minv" min="0" placeholder="0"></label>
+      <label>Safe search
+        <select id="safe"><option value="moderate">Sedang</option><option value="none">Mati</option><option value="strict">Ketat</option></select></label>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <label style="flex:3 1 300px">YouTube Data API key (disimpan hanya di browser ini)<input id="key" type="password" placeholder="AIza…" autocomplete="off"></label>
+      <button type="button" class="ghost" id="saveKey">Simpan key</button>
+    </div>
+  </details>
+</form>
+<div id="msg">Ketik kata kunci, pilih filter, lalu Cari.</div>
+<div id="list"></div>
+<button id="more" class="ghost" hidden>Muat lebih banyak</button>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const API='https://www.googleapis.com/youtube/v3/';
+let next=null,lastParams=null,hours=0;
+const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+$('key').value=store.get('ytkey')||'AIzaSyB8JlyOIB8xT241_F8UrDcAuGkBtL0ntKA';
+const saved=JSON.parse(store.get('ytfilters')||'{}');
+for(const k of ['order','dur','type','shorts','lang','region','def','minv','safe'])if(saved[k]!=null)$(k).value=saved[k];
+
+$('saveKey').onclick=()=>{store.set('ytkey',$('key').value.trim());msg('API key disimpan.');};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function msg(t,err){$('msg').textContent=t;$('msg').className=err?'err':'';}
+document.querySelectorAll('#presets button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#presets button').forEach(x=>x.classList.remove('on'));b.classList.add('on');
+  hours=+b.dataset.h;$('after').value='';$('before').value='';});
+['after','before'].forEach(id=>$(id).oninput=()=>{hours=0;document.querySelectorAll('#presets button').forEach((x,i)=>x.classList.toggle('on',i===0));});
+const iso=v=>v?new Date(v).toISOString():'';
+function secs(d){const m=/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(d||'')||[];return(+m[1]||0)*3600+(+m[2]||0)*60+(+m[3]||0);}
+function fmtDur(s){const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0');}
+function ago(t){const s=(Date.now()-new Date(t))/1e3;const u=[[31536e3,'tahun'],[2592e3,'bulan'],[604800,'minggu'],[86400,'hari'],[3600,'jam'],[60,'menit']];for(const[n,l]of u)if(s>=n)return Math.floor(s/n)+' '+l+' lalu';return'baru saja';}
+const fmtN=n=>n==null?'':new Intl.NumberFormat('id-ID',{notation:'compact'}).format(n);
+async function api(path,p){const r=await fetch(API+path+'?'+new URLSearchParams(p));const j=await r.json();if(j.error)throw new Error(j.error.message);return j;}
+async function run(more){
+  const key=$('key').value.trim();if(!key){document.querySelector('details').open=true;msg('Isi API key dulu di "Filter lanjutan".',1);return;}
+  store.set('ytkey',key);
+  if(!more){
+    const q=$('q').value.trim();if(!q){msg('Ketik kata kunci dulu.',1);return;}
+    const f={};for(const k of ['order','dur','type','shorts','lang','region','def','minv','safe'])f[k]=$(k).value;store.set('ytfilters',JSON.stringify(f));
+    const p={part:'snippet',type:'video',maxResults:'50',q,order:f.order,videoDuration:f.dur,videoDefinition:f.def,safeSearch:f.safe,key};
+    if(f.type)p.eventType=f.type;if(f.lang)p.relevanceLanguage=f.lang;if(f.region)p.regionCode=f.region;
+    if(hours)p.publishedAfter=new Date(Date.now()-hours*36e5).toISOString();
+    if($('after').value)p.publishedAfter=iso($('after').value);if($('before').value)p.publishedBefore=iso($('before').value);
+    lastParams=p;next=null;$('list').innerHTML='';
+  }
+  msg('Mencari…');
+  try{
+    const p={...lastParams};if(more&&next)p.pageToken=next;
+    const s=await api('search',p);next=s.nextPageToken||null;
+    const ids=s.items.map(i=>i.id.videoId).filter(Boolean);
+    const d=ids.length?await api('videos',{part:'contentDetails,statistics,liveStreamingDetails',id:ids.join(','),key}):{items:[]};
+    const info=Object.fromEntries(d.items.map(v=>[v.id,v]));
+    const minv=+$('minv').value||0,sh=$('shorts').value;
+    const rows=s.items.filter(i=>{const v=info[i.id.videoId];if(!v)return false;const len=secs(v.contentDetails.duration),live=i.snippet.liveBroadcastContent!=='none';
+      if(sh==='hide'&&len&&len<=61)return false;if(sh==='only'&&(!len||len>61||live))return false;
+      if(minv&&(+v.statistics.viewCount||0)<minv)return false;return true;});
+    $('list').insertAdjacentHTML('beforeend',rows.map(i=>{const v=info[i.id.videoId],sn=i.snippet,len=secs(v.contentDetails.duration),live=sn.liveBroadcastContent;
+      const dt=new Date(sn.publishedAt);
+      return `<a class="v" href="https://www.youtube.com/watch?v=${esc(i.id.videoId)}" target="_blank" rel="noopener">
+        <div class="th"><img loading="lazy" src="${esc(sn.thumbnails?.medium?.url)}" alt="">${live!=='none'?`<span class="live" style="background:#e62117;color:#fff">${live==='live'?'LIVE':'SEGERA'}</span>`:len?`<span>${fmtDur(len)}</span>`:''}</div>
+        <div><h3>${esc(sn.title).replace(/&amp;(#39|quot|amp);/g,'&$1;')}</h3>
+        <div class="meta">${esc(sn.channelTitle)} · ${v.statistics.viewCount?fmtN(+v.statistics.viewCount)+' views · ':''}${ago(sn.publishedAt)} · ${dt.toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'})}</div>
+        <div class="desc">${esc(sn.description)}</div></div></a>`;}).join(''));
+    const n=$('list').children.length;
+    msg(n?`${n} video ditampilkan${next?'':' (habis)'}.`:'Tidak ada hasil untuk filter ini.');
+    $('more').hidden=!next;
+  }catch(e){msg('Error: '+e.message,1);}
+}
+$('f').onsubmit=e=>{e.preventDefault();run(false);};
+$('more').onclick=()=>run(true);
+}
+</script>
+</body>
+</html>
