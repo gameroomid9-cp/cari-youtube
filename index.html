@@ -59,6 +59,9 @@ details summary{cursor:pointer;color:var(--mute);font-size:14px}
         <option value="short">&lt; 4 menit</option>
         <option value="medium">4–20 menit</option>
         <option value="long">&gt; 20 menit</option>
+        <option value="h1">&gt; 1 jam</option>
+        <option value="h2">&gt; 2 jam</option>
+        <option value="h4">&gt; 4 jam</option>
       </select></label>
     <label>Jenis
       <select id="type">
@@ -140,7 +143,7 @@ async function run(more){
   if(!more){
     const q=$('q').value.trim();if(!q){msg('Ketik kata kunci dulu.',1);return;}
     const f={};for(const k of ['order','dur','type','shorts','lang','region','def','minv','safe'])f[k]=$(k).value;store.set('ytfilters',JSON.stringify(f));
-    const p={part:'snippet',type:'video',maxResults:'50',q,order:f.order,videoDuration:f.dur,videoDefinition:f.def,safeSearch:f.safe,key};
+    const p={part:'snippet',type:'video',maxResults:'50',q,order:f.order,videoDuration:f.dur[0]==='h'?'long':f.dur,videoDefinition:f.def,safeSearch:f.safe,key};
     if(f.type)p.eventType=f.type;if(f.lang)p.relevanceLanguage=f.lang;if(f.region)p.regionCode=f.region;
     if(hours)p.publishedAfter=new Date(Date.now()-hours*36e5).toISOString();
     if($('after').value)p.publishedAfter=iso($('after').value);if($('before').value)p.publishedBefore=iso($('before').value);
@@ -153,10 +156,10 @@ async function run(more){
     const ids=s.items.map(i=>i.id.videoId).filter(Boolean);
     const d=ids.length?await api('videos',{part:'contentDetails,statistics,liveStreamingDetails',id:ids.join(','),key}):{items:[]};
     const info=Object.fromEntries(d.items.map(v=>[v.id,v]));
-    const minv=+$('minv').value||0,sh=$('shorts').value;
+    const minv=+$('minv').value||0,sh=$('shorts').value,dv=$('dur').value,minLen=dv[0]==='h'?+dv.slice(1)*3600:0;
     const rows=s.items.filter(i=>{const v=info[i.id.videoId];if(!v)return false;const len=secs(v.contentDetails.duration),live=i.snippet.liveBroadcastContent!=='none';
       if(sh==='hide'&&len&&len<=61)return false;if(sh==='only'&&(!len||len>61||live))return false;
-      if(minv&&(+v.statistics.viewCount||0)<minv)return false;return true;});
+      if(minv&&(+v.statistics.viewCount||0)<minv)return false;if(minLen&&len<=minLen)return false;return true;});
     $('list').insertAdjacentHTML('beforeend',rows.map(i=>{const v=info[i.id.videoId],sn=i.snippet,len=secs(v.contentDetails.duration),live=sn.liveBroadcastContent;
       const dt=new Date(sn.publishedAt);
       return `<a class="v" href="https://www.youtube.com/watch?v=${esc(i.id.videoId)}" target="_blank" rel="noopener">
@@ -165,7 +168,7 @@ async function run(more){
         <div class="meta">${esc(sn.channelTitle)} · ${v.statistics.viewCount?fmtN(+v.statistics.viewCount)+' views · ':''}${ago(sn.publishedAt)} · ${dt.toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'})}</div>
         <div class="desc">${esc(sn.description)}</div></div></a>`;}).join(''));
     const n=$('list').children.length;
-    msg(n?`${n} video ditampilkan${next?'':' (habis)'}.`:'Tidak ada hasil untuk filter ini.');
+    msg(n?`${n} video ditampilkan${next?'':' (habis)'}.`:(next?'Belum ada yang cocok di halaman ini — klik "Muat lebih banyak".':'Tidak ada hasil untuk filter ini.'));
     $('more').hidden=!next;
   }catch(e){msg('Error: '+e.message,1);}
 }
