@@ -11,7 +11,7 @@
 :root{--bg:#0d0d10;--panel:#16161b;--panel2:#1d1d24;--line:#2a2a33;--ink:#f3f3f5;--mute:#9b9ba8;--red:#ff2d2d;--red2:#ff6a3d;--glow:rgba(255,45,45,.35)}
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth}
-body{margin:0;background:radial-gradient(1200px 600px at 80% -200px,rgba(255,45,45,.18),transparent 60%),radial-gradient(900px 500px at -10% 0,rgba(255,106,61,.10),transparent 60%),var(--bg);background-attachment:fixed;color:var(--ink);font:15px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;min-height:100vh}
+body{margin:0;background:radial-gradient(1200px 600px at 80% -200px,rgba(255,45,45,.18),transparent 60%),radial-gradient(900px 500px at -10% 0,rgba(255,106,61,.10),transparent 60%),var(--bg);color:var(--ink);font:15px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;min-height:100vh}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 [hidden]{display:none!important}
 .wrap{max-width:1240px;margin:auto;padding:0 max(4vw,16px)}
@@ -25,8 +25,8 @@ h1 span{background:linear-gradient(90deg,var(--red),var(--red2));-webkit-backgro
 .sub{color:var(--mute);font-size:14px;margin-top:3px}
 
 /* search */
-.search{display:flex;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:8px;box-shadow:0 20px 60px rgba(0,0,0,.35);transition:border-color .2s,box-shadow .2s}
-.search:focus-within{border-color:rgba(255,45,45,.6);box-shadow:0 0 0 4px rgba(255,45,45,.12),0 20px 60px rgba(0,0,0,.35)}
+.search{display:flex;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:8px;transition:border-color .2s}
+.search:focus-within{border-color:rgba(255,45,45,.6)}
 .search svg{width:22px;height:22px;stroke:var(--mute);flex:none;align-self:center;margin-left:10px}
 #q{flex:1;border:0;background:transparent;color:var(--ink);font:inherit;font-size:18px;padding:10px 6px;outline:none}
 #q::placeholder{color:#6d6d79}
@@ -62,9 +62,8 @@ details[open] summary::before{transform:rotate(45deg)}
 
 /* grid */
 #list{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:18px}
-.v{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden;text-decoration:none;color:inherit;transition:transform .2s,border-color .2s,box-shadow .2s;animation:in .35s both}
-.v:hover{transform:translateY(-3px);border-color:#3a3a45;box-shadow:0 18px 40px rgba(0,0,0,.45)}
-@keyframes in{from{opacity:0;transform:translateY(8px)}}
+.v{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden;text-decoration:none;color:inherit;transition:border-color .15s;content-visibility:auto;contain-intrinsic-size:auto 300px}
+.v:hover{border-color:#4a4a55}
 .th{position:relative;aspect-ratio:16/9;background:#222}
 .th img{width:100%;height:100%;object-fit:cover;display:block}
 .dur{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.82);color:#fff;font-size:12px;font-weight:700;padding:2px 7px;border-radius:6px;font-variant-numeric:tabular-nums}
@@ -134,7 +133,7 @@ let next=null,lastParams=null,hours=0,buffer=[],busy=false;
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 const OPTS={
   order:[['date','Terbaru'],['viewCount','Views terbanyak'],['rating','Rating'],['relevance','Relevan'],['title','Judul A–Z']],
-  dur:[['any','Semua'],['short','< 4 mnt'],['m10','< 10 mnt'],['medium','4–20 mnt'],['long','> 20 mnt'],['h1','> 1 jam'],['h2','> 2 jam'],['h4','> 4 jam'],['h10','> 10 jam']],
+  dur:[['any','Semua'],['short','< 4 mnt'],['m10','< 10 mnt'],['medium','4–20 mnt'],['long','> 20 mnt'],['h1','> 1 jam'],['h2','> 2 jam'],['h4','> 4 jam'],['h10','> 10 jam'],['h20','> 20 jam']],
   type:[['','Semua video'],['live','Sedang live'],['upcoming','Live akan datang'],['completed','Bekas live']],
   shorts:[['all','Tampilkan'],['hide','Sembunyikan'],['only','Hanya Shorts']]
 };
@@ -167,7 +166,7 @@ function card(i,v){
   const fresh=Date.now()-dt<864e5;
   const badge=live==='live'?'<span class="dur live">● LIVE</span>':live==='upcoming'?'<span class="dur live">SEGERA</span>':len?`<span class="dur">${fmtDur(len)}</span>`:'';
   return `<a class="v" href="https://www.youtube.com/watch?v=${esc(i.id.videoId)}" target="_blank" rel="noopener">
-    <div class="th"><img loading="lazy" src="${esc(sn.thumbnails?.high?.url||sn.thumbnails?.medium?.url)}" alt="">${fresh?'<span class="new">BARU</span>':''}${badge}</div>
+    <div class="th"><img loading="lazy" decoding="async" width="320" height="180" src="${esc(sn.thumbnails?.medium?.url)}" alt="">${fresh?'<span class="new">BARU</span>':''}${badge}</div>
     <div class="body"><h3>${esc(unent(sn.title))}</h3><div class="ch">${esc(unent(sn.channelTitle))}</div>
     <div class="meta">${v.statistics.viewCount?`<span>${fmtN(+v.statistics.viewCount)} views</span>`:''}<span>${ago(sn.publishedAt)}</span><span>${dt.toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'})}</span></div></div></a>`;
 }
